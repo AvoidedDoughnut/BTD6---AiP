@@ -6,7 +6,7 @@ AiP recommends one action at a time from a scenario you supply. It checks your b
 
 ## Current scope
 
-- **Available today** — Run the synthetic demo, compare candidate actions in a JSON scenario and record outcomes locally.
+- **Available today** — Run the synthetic demo, compare candidate actions in a JSON scenario, preview the board an action would produce and record outcomes locally.
 - **Research direction** — Test how the planner handles missing information, learns from similar scenarios and weighs future rounds. An independent simulator is a possible training environment. These capabilities remain proposals.
 - **Suspended** — Live screen capture, game-state extraction, mod integration and automated gameplay. The existing `probe` command checks files on disk only. The planner runs without game files or modding tools.
 
@@ -36,7 +36,7 @@ For your own case, edit these fields in the copy.
 | --- | --- |
 | `map`, `mode` | Stable names including difficulty and any rule modifiers. |
 | `round`, `cash`, `lives` | The upcoming round as displayed, available cash and current lives before the decision. |
-| `board` | A repeatable description of tower positions and upgrades in fixed order. Use `empty` for a fresh map. |
+| `board` | A structured list of towers, described below. A text label such as `empty` also works if you keep its wording identical between attempts. |
 | `reserve` | Cash to keep after a purchase. |
 | `options` | Give each action a unique ID, its current cost and a `verified` flag. Set this true only after confirming the placement or upgrade is legal. Include a verified zero-cost wait option if saving should compete with buying. |
 
@@ -44,7 +44,32 @@ For your own case, edit these fields in the copy.
 
 **Learning** ranks eligible actions by `(clean rounds + 1) / (attempts + 2)`. Ties favor lower cost, then ID. The score measures one round using the recorded sample. Record `clean` for a completed round without leaks and `leak` for a leak or defeat. Skip restarts and incomplete trials.
 
-Each `record` appends one result to a sibling file such as `practice.results.jsonl`. The planner only reuses results matching all six state fields, the exact action ID and price. Keep spelling consistent. Change the case filename to start a separate history. This conservative baseline cannot generalize to unseen layouts or plan multiple rounds ahead.
+Each `record` appends one result to a sibling file such as `practice.results.jsonl`. The planner only reuses results matching all six state fields, the exact action ID and price, and the action's effect if it has one. Keep spelling consistent. Change the case filename to start a separate history. This conservative baseline cannot generalize to unseen layouts or plan multiple rounds ahead.
+
+### Structured boards
+
+[scenarios/structured.json](scenarios/structured.json) shows the full format with synthetic data. To try it, copy it together with its rules file.
+
+```powershell
+Copy-Item scenarios/structured.json, scenarios/practice.rules.json .
+dotnet run -- plan structured.json
+```
+
+AiP suggests `upgrade-center` and shows the next board as `center=basic[1,0,0], north=support[1,0]`.
+
+- **Towers.** Each tower has a `slot`, a `kind` and its `upgrades`, with one level for each upgrade path. Tower order, capitalization of slots and kinds, and trailing zero levels do not affect matching. Map and mode names, action IDs and text labels remain case-sensitive.
+- **Rules.** Optional. `rules` names a file beside the scenario that lists the map's slots, tower kinds and highest level for each path, as in [practice.rules.json](scenarios/practice.rules.json). AiP rejects boards outside those limits. You write this file yourself. It does not cover restrictions between upgrade paths.
+- **Effects.** Optional for each action. AiP blocks an effect that cannot apply to the board. You still confirm legality with `verified`.
+
+| Effect | Example |
+| --- | --- |
+| Place a tower without upgrades | `{ "type": "place", "slot": "west", "kind": "basic" }` |
+| Upgrade a tower, listing every resulting level | `{ "type": "upgrade", "slot": "center", "upgrades": [1, 0, 0] }` |
+| Wait, at zero cost | `{ "type": "wait" }` |
+
+The next state covers cash and towers before the round starts. It does not predict the round.
+
+**Compatibility.** Text boards still work, and their results stay separate from structured ones. Adding an effect to an existing action starts a new history for that action. AiP stops at an invalid saved result and names its line without changing the file. Versions of AiP from before structured boards cannot read structured scenarios or results. If you go back to one, set those files aside and keep using text boards.
 
 ## Why live integration remains suspended
 
