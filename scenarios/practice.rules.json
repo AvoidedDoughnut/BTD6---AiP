@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "map": "Practice",
+  "slots": ["center", "north", "west", "east"],
+  "towers": [
+    { "kind": "basic", "maxLevels": [2, 2, 2] },
+    { "kind": "support", "maxLevels": [2, 1] }
+  ]
+}

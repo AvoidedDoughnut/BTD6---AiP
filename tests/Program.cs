@@ -66,6 +66,26 @@ Check(new Tower("a", "b", [0, 1]) != new Tower("a", "b", [1]), "leading zero lev
 Reject(() => (state with { Map = "Practice " }).Validate(), "map with surrounding spaces");
 Reject(() => (state with { Mode = " Synthetic" }).Validate(), "mode with surrounding spaces");
 
+// Optional rules catch names and levels that the board format alone accepts.
+var rules = new Rules(1, "Practice", ["west", "east"], [new("basic", [0, 2]), new("support", [])]);
+var ruled = scenario with { LoadedRules = rules };
+ruled.Validate();
+(ruled with { State = respelled }).Validate();
+passed += 2;
+void RejectBoard(Tower changed, string label) =>
+    Reject(() => (ruled with { State = state with { Board = new Board([changed]) } }).Validate(), label);
+RejectBoard(tower with { Slot = "south" }, "slot outside the rules");
+RejectBoard(tower with { Kind = "other" }, "kind outside the rules");
+RejectBoard(tower with { Upgrades = [0, 3] }, "level above the limit");
+RejectBoard(tower with { Upgrades = [0, 0, 1] }, "path outside the rules");
+Reject(() => (ruled with { State = state with { Map = "Other" } }).Validate(), "rules for another map");
+Reject(() => (ruled with { State = state with { Board = legacy } }).Validate(), "rules with a text board");
+Reject(() => (scenario with { Rules = "missing.json" }).Validate(), "rules not loaded");
+foreach (var broken in new[] { rules with { Version = 2 }, rules with { Map = " " }, rules with { Slots = ["a", "A"] },
+                               rules with { Towers = [new("b", []), new("B", [])] },
+                               rules with { Towers = [new("b", [-1])] } })
+    Reject(broken.Validate, "invalid rules");
+
 // Exercise the real commands on copies of the shipped scenarios.
 var folder = Directory.CreateTempSubdirectory("aip-checks-").FullName;
 (int Code, string Output) Run(params string[] command)
@@ -118,6 +138,20 @@ try
         Check(Run("record", damaged, "place-west", "clean").Code == 2 && File.ReadAllText(log) == content,
             "damaged log left unchanged");
     }
+
+    // Rules are read from beside the scenario and enforced by the commands.
+    var structured = Path.Combine(folder, "structured.json");
+    var original = File.ReadAllText(structured);
+    foreach (var (find, replace, expected) in new[] {
+        ("\"slot\": \"north\"", "\"slot\": \"nroth\"", "Unknown slot 'nroth'"),
+        ("practice.rules.json", "../practice.rules.json", "same folder"),
+        ("practice.rules.json", "absent.rules.json", "absent.rules.json") })
+    {
+        File.WriteAllText(structured, original.Replace(find, replace));
+        var plan = Run("plan", structured);
+        Check(plan.Code == 2 && plan.Output.Contains(expected), $"rules problem reported: {expected}");
+    }
+    File.WriteAllText(structured, original);
 }
 finally { Directory.Delete(folder, true); }
 

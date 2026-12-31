@@ -13,9 +13,18 @@ public static class ScenarioFiles
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    public static Scenario ReadScenario(string path) =>
-        JsonSerializer.Deserialize<Scenario>(File.ReadAllText(path), Json)
+    public static Scenario ReadScenario(string path)
+    {
+        var scenario = JsonSerializer.Deserialize<Scenario>(File.ReadAllText(path), Json)
             ?? throw new InvalidDataException("The scenario is empty.");
+        if (scenario.Rules is not string name) return scenario;
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.IndexOfAny(['/', '\\', ':']) >= 0)
+            throw new InvalidDataException("Name a rules file in the same folder as the scenario.");
+        var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, name);
+        var rules = JsonSerializer.Deserialize<Rules>(File.ReadAllText(file), Json)
+            ?? throw new InvalidDataException("The rules file is empty.");
+        return scenario with { LoadedRules = rules };
+    }
 
     public static string ResultsPath(string path) => Path.ChangeExtension(path, ".results.jsonl");
 

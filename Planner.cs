@@ -1,12 +1,21 @@
+using System.Text.Json.Serialization;
+
 namespace AiP;
 
 public sealed record Option(string Id, decimal Cost, bool Verified);
-public sealed record Scenario(State State, decimal Reserve, Option[] Options)
+public sealed record Scenario(State State, decimal Reserve, Option[] Options, string? Rules = null)
 {
+    // Loaded from the file named by Rules.
+    [JsonIgnore] public Rules? LoadedRules { get; init; }
+
     public void Validate()
     {
         if (State is null) throw new InvalidDataException("Supply a state.");
         State.Validate();
+        if (Rules is not null && LoadedRules is null)
+            throw new InvalidDataException($"Rules '{Rules}' have not been loaded.");
+        LoadedRules?.Validate();
+        LoadedRules?.Check(State);
         if (Reserve < 0) throw new InvalidDataException("Reserve cannot be negative.");
         if (Options is null || Options.Any(o => o is null || string.IsNullOrWhiteSpace(o.Id) || o.Cost < 0))
             throw new InvalidDataException("Each option needs an ID and a nonnegative cost.");

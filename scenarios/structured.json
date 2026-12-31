@@ -1,4 +1,5 @@
 {
+  "rules": "practice.rules.json",
   "state": {
     "map": "Practice",
     "mode": "Synthetic",
