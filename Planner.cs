@@ -1,17 +1,13 @@
 namespace AiP;
 
-// Keep game objects and transient tower IDs outside the planner.
-public sealed record State(string Map, string Mode, int Round, decimal Cash, decimal Lives, string Board);
 public sealed record Option(string Id, decimal Cost, bool Verified);
 public sealed record Scenario(State State, decimal Reserve, Option[] Options)
 {
     public void Validate()
     {
-        if (State is null || string.IsNullOrWhiteSpace(State.Map) ||
-            string.IsNullOrWhiteSpace(State.Mode) || string.IsNullOrWhiteSpace(State.Board))
-            throw new InvalidDataException("Supply a map, mode and board description.");
-        if (State.Round < 1 || State.Cash < 0 || State.Lives <= 0 || Reserve < 0)
-            throw new InvalidDataException("Round and lives must be positive. Cash and reserve cannot be negative.");
+        if (State is null) throw new InvalidDataException("Supply a state.");
+        State.Validate();
+        if (Reserve < 0) throw new InvalidDataException("Reserve cannot be negative.");
         if (Options is null || Options.Any(o => o is null || string.IsNullOrWhiteSpace(o.Id) || o.Cost < 0))
             throw new InvalidDataException("Each option needs an ID and a nonnegative cost.");
         if (Options.Select(o => o.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Options.Length)

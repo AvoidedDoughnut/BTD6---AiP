@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="study/**/*.cs" />
+    <Compile Remove="study/**/*.cs;tests/**/*.cs" />
     <None Update="example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
