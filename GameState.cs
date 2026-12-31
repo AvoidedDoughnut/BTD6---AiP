@@ -11,24 +11,31 @@ public sealed record State(string Map, string Mode, int Round, decimal Cash, dec
     {
         if (string.IsNullOrWhiteSpace(Map) || string.IsNullOrWhiteSpace(Mode) || Board is null)
             throw new InvalidDataException("Supply a map, mode and board.");
+        if (Map != Map.Trim() || Mode != Mode.Trim())
+            throw new InvalidDataException("Remove surrounding spaces from the map and mode.");
         if (Round < 1 || Cash < 0 || Lives <= 0)
             throw new InvalidDataException("Round and lives must be positive. Cash cannot be negative.");
     }
 }
 
+// Names ignore case and trailing zero levels carry no meaning, so neither can split a history.
 public sealed record Tower(string Slot, string Kind, ImmutableArray<int> Upgrades)
 {
-    public bool Equals(Tower? other) => other is not null && Slot == other.Slot &&
-        Kind == other.Kind && Upgrades.AsSpan().SequenceEqual(other.Upgrades.AsSpan());
+    public bool Equals(Tower? other) => other is not null &&
+        StringComparer.OrdinalIgnoreCase.Equals(Slot, other.Slot) &&
+        StringComparer.OrdinalIgnoreCase.Equals(Kind, other.Kind) &&
+        Bought(Upgrades).SequenceEqual(Bought(other.Upgrades));
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        hash.Add(Slot);
-        hash.Add(Kind);
-        foreach (var level in Upgrades.AsSpan()) hash.Add(level);
+        hash.Add(Slot, StringComparer.OrdinalIgnoreCase);
+        hash.Add(Kind, StringComparer.OrdinalIgnoreCase);
+        foreach (var level in Bought(Upgrades)) hash.Add(level);
         return hash.ToHashCode();
     }
+
+    private static ReadOnlySpan<int> Bought(ImmutableArray<int> levels) => levels.AsSpan().TrimEnd(0);
 }
 
 // Slot names are stable within a map. Neither insertion order nor runtime IDs identify a board.
@@ -53,7 +60,7 @@ public sealed class Board : IEquatable<Board>
             if (tower.Upgrades.IsDefault || tower.Upgrades.Any(level => level < 0))
                 throw new InvalidDataException($"Supply nonnegative upgrade levels for '{tower.Slot}'.");
         }
-        Towers = [.. entries.OrderBy(t => t.Slot, StringComparer.Ordinal)];
+        Towers = [.. entries.OrderBy(t => t.Slot, StringComparer.OrdinalIgnoreCase)];
     }
 
     private Board(string label)

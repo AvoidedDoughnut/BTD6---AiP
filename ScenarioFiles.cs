@@ -22,11 +22,25 @@ public static class ScenarioFiles
     public static IEnumerable<Trial> ReadTrials(string file)
     {
         if (!File.Exists(file)) yield break;
+        var number = 0;
         foreach (var line in File.ReadLines(file))
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            yield return JsonSerializer.Deserialize<Trial>(line, Json)
-                ?? throw new InvalidDataException($"Empty trial in {file}.");
+            number++;
+            if (!string.IsNullOrWhiteSpace(line)) yield return ReadTrial(line, $"{file}, line {number}");
+        }
+    }
+
+    private static Trial ReadTrial(string line, string source)
+    {
+        try
+        {
+            var trial = JsonSerializer.Deserialize<Trial>(line, Json) ?? throw new InvalidDataException("Empty result.");
+            trial.Validate();
+            return trial;
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException)
+        {
+            throw new InvalidDataException($"Invalid result in {source}: {e.Message}", e);
         }
     }
 

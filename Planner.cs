@@ -45,7 +45,17 @@ public sealed record Scenario(State State, decimal Reserve, Option[] Options)
     }
 }
 
-public sealed record Trial(State State, string Id, decimal Cost, bool Clean);
+public sealed record Trial(State State, string Id, decimal Cost, bool Clean)
+{
+    public void Validate()
+    {
+        if (State is null) throw new InvalidDataException("Supply a state.");
+        State.Validate();
+        if (string.IsNullOrWhiteSpace(Id) || Cost < 0)
+            throw new InvalidDataException("A result needs an option ID and a nonnegative cost.");
+    }
+}
+
 public sealed record Evaluation(Option Option, string? Blocked, int Clean, int Total)
 {
     // One prior clean round and one prior loss prevent extreme scores from a single trial.

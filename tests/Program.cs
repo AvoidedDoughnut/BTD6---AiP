@@ -55,6 +55,17 @@ Reject(() => (state with { Cash = -1 }).Validate(), "negative cash");
 Reject(() => Read<Board>("""{"version":1,"towers":[{"slot":"a","kind":"b","upgrades":[],"extra":1}]}"""), "unknown tower field");
 Reject(() => Read<State>("""{"map":"a","mode":"b","round":1,"cash":1,"lives":1,"board":null}"""), "missing board");
 
+// Spelling differences that carry no meaning must not split a history.
+var respelled = state with { Board = new Board([
+    new("EAST", "Support", [0, 0, 0]), new("West", "BASIC", [0, 1, 0])]) };
+Check(respelled == state && respelled.GetHashCode() == state.GetHashCode(), "equivalent spelling matches");
+Check((scenario with { State = respelled }).Evaluate([trial])[0].Total == 1, "equivalent spelling reuses history");
+Check(new Board([new("B", "x", []), new("a", "x", [])]).Equals(new Board([new("A", "x", []), new("b", "x", [])])),
+    "slot order ignores case");
+Check(new Tower("a", "b", [0, 1]) != new Tower("a", "b", [1]), "leading zero levels keep their path");
+Reject(() => (state with { Map = "Practice " }).Validate(), "map with surrounding spaces");
+Reject(() => (state with { Mode = " Synthetic" }).Validate(), "mode with surrounding spaces");
+
 // Exercise the real commands on copies of the shipped scenarios.
 var folder = Directory.CreateTempSubdirectory("aip-checks-").FullName;
 (int Code, string Output) Run(params string[] command)
@@ -91,6 +102,21 @@ try
         Check(Run("plan", file).Output.Contains("Suggestion: place-west"), $"reuse saved result for {name}");
         Check(Run("record", file, "place-east", "clean").Code == 2, $"refuse unverified action in {name}");
         Check(ScenarioFiles.ReadTrials(results).Count() == 1, $"refusal saves nothing for {name}");
+    }
+
+    // A damaged log stops planning and is left unchanged.
+    var damaged = Path.Combine(folder, "example.json");
+    var log = ScenarioFiles.ResultsPath(damaged);
+    var valid = File.ReadAllText(log);
+    foreach (var bad in new[] { "not json", "null", valid.Trim().Replace("\"round\":8", "\"round\":-3"),
+                                valid.Trim().Replace("\"cost\":350", "\"cost\":-1") })
+    {
+        var content = valid + "\n" + bad + "\n";
+        File.WriteAllText(log, content);
+        var plan = Run("plan", damaged);
+        Check(plan.Code == 2 && plan.Output.Contains("line 3"), $"locate damaged result: {bad}");
+        Check(Run("record", damaged, "place-west", "clean").Code == 2 && File.ReadAllText(log) == content,
+            "damaged log left unchanged");
     }
 }
 finally { Directory.Delete(folder, true); }
