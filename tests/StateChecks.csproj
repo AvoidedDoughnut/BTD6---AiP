@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AiP.csproj" />
+    <None Include="../example.json;../scenarios/*.json" LinkBase="shipped" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,13 +1,6 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using AiP;
-
-var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-{
-    RespectRequiredConstructorParameters = true,
-    RespectNullableAnnotations = true,
-    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
-};
+using static AiP.ScenarioFiles;
 
 try
 {
@@ -53,35 +46,6 @@ catch (Exception e) when (e is IOException or JsonException or InvalidDataExcept
 {
     Console.Error.WriteLine($"AiP: {e.Message}");
     return 2;
-}
-
-Scenario ReadScenario(string path) =>
-    JsonSerializer.Deserialize<Scenario>(File.ReadAllText(path), json)
-        ?? throw new InvalidDataException("The scenario is empty.");
-
-static string ResultsPath(string path) => Path.ChangeExtension(path, ".results.jsonl");
-
-IEnumerable<Trial> ReadTrials(string file)
-{
-    if (!File.Exists(file)) yield break;
-    foreach (var line in File.ReadLines(file))
-    {
-        if (string.IsNullOrWhiteSpace(line)) continue;
-        yield return JsonSerializer.Deserialize<Trial>(line, json)
-            ?? throw new InvalidDataException($"Empty trial in {file}.");
-    }
-}
-
-void AppendTrial(string file, Trial trial)
-{
-    using var stream = File.Open(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-    using var writer = new StreamWriter(stream);
-    if (stream.Length > 0)
-    {
-        stream.Seek(-1, SeekOrigin.End);
-        if (stream.ReadByte() != '\n') writer.WriteLine();
-    }
-    writer.WriteLine(JsonSerializer.Serialize(trial, json));
 }
 
 static void Print(Scenario scenario, Evaluation[] rows)

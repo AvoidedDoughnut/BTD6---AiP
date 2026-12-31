@@ -15,7 +15,7 @@ void Reject(Action action, string label)
     throw new Exception($"Accepted invalid input: {label}");
 }
 
-var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+var json = ScenarioFiles.Json;
 T Read<T>(string text) => JsonSerializer.Deserialize<T>(text, json)!;
 T RoundTrip<T>(T value) => Read<T>(JsonSerializer.Serialize(value, json));
 
@@ -51,5 +51,48 @@ Reject(() => Read<Board>("""{"version":1,"towers":[{"slot":"a","kind":"b"}]}""")
 Reject(() => (state with { Lives = 0 }).Validate(), "no lives");
 Reject(() => (state with { Round = 0 }).Validate(), "invalid round");
 Reject(() => (state with { Cash = -1 }).Validate(), "negative cash");
+
+Reject(() => Read<Board>("""{"version":1,"towers":[{"slot":"a","kind":"b","upgrades":[],"extra":1}]}"""), "unknown tower field");
+Reject(() => Read<State>("""{"map":"a","mode":"b","round":1,"cash":1,"lives":1,"board":null}"""), "missing board");
+
+// Exercise the real commands on copies of the shipped scenarios.
+var folder = Directory.CreateTempSubdirectory("aip-checks-").FullName;
+(int Code, string Output) Run(params string[] command)
+{
+    var (stdout, stderr) = (Console.Out, Console.Error);
+    using var output = new StringWriter();
+    try
+    {
+        Console.SetOut(output);
+        Console.SetError(output);
+        return ((int)typeof(Scenario).Assembly.EntryPoint!.Invoke(null, [command])!, output.ToString());
+    }
+    finally
+    {
+        Console.SetOut(stdout);
+        Console.SetError(stderr);
+    }
+}
+
+try
+{
+    foreach (var source in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "shipped")))
+        File.Copy(source, Path.Combine(folder, Path.GetFileName(source)));
+    foreach (var name in new[] { "example.json", "structured.json" })
+    {
+        var file = Path.Combine(folder, name);
+        var results = ScenarioFiles.ResultsPath(file);
+        var plan = Run("plan", file);
+        Check(plan.Code == 0 && plan.Output.Contains("Suggestion: upgrade-center"), $"plan {name}");
+        Check(!File.Exists(results), $"planning {name} saves nothing");
+        Check(Run("record", file, "place-west", "clean").Code == 0, $"record {name}");
+        Check(ScenarioFiles.ReadTrials(results).Single().State == ScenarioFiles.ReadScenario(file).State,
+            $"saved state matches {name}");
+        Check(Run("plan", file).Output.Contains("Suggestion: place-west"), $"reuse saved result for {name}");
+        Check(Run("record", file, "place-east", "clean").Code == 2, $"refuse unverified action in {name}");
+        Check(ScenarioFiles.ReadTrials(results).Count() == 1, $"refusal saves nothing for {name}");
+    }
+}
+finally { Directory.Delete(folder, true); }
 
 Console.WriteLine($"{passed} checks passed.");
