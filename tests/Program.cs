@@ -134,6 +134,7 @@ Check(new Upgrade("a", [1]).Equals(new Upgrade("A", [1, 0])) && !new Upgrade("a"
 Check(RoundTrip<Effect>(new Wait()) is Wait, "wait round trip");
 Check(Read<Effect>("""{"slot":"a","upgrades":[1],"type":"upgrade"}""") is Upgrade, "type may follow other fields");
 Check(!JsonSerializer.Serialize(trial, json).Contains("effect"), "undescribed results keep the earlier format");
+Check(!JsonSerializer.Serialize(scenario, json).Contains("rules"), "scenarios without rules keep the earlier format");
 Reject(() => Read<Effect>("""{"type":"sell","slot":"a"}"""), "unknown effect");
 Reject(() => Read<Effect>("""{"type":"place","slot":"a","kind":"b","x":1}"""), "unknown effect field");
 

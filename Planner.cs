@@ -4,7 +4,8 @@ namespace AiP;
 
 public sealed record Option(string Id, decimal Cost, bool Verified,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Effect? Effect = null);
-public sealed record Scenario(State State, decimal Reserve, Option[] Options, string? Rules = null)
+public sealed record Scenario(State State, decimal Reserve, Option[] Options,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Rules = null)
 {
     // Loaded from the file named by Rules.
     [JsonIgnore] public Rules? LoadedRules { get; init; }
