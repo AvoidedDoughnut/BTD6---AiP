@@ -9,6 +9,7 @@
     <Compile Include="../../GameState.cs" Link="GameState.cs" />
     <Compile Include="../../Planner.cs" Link="Planner.cs" />
     <Compile Include="../../Rules.cs" Link="Rules.cs" />
+    <Compile Include="../../Effects.cs" Link="Effects.cs" />
     <None Include="../../example.json" Link="example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

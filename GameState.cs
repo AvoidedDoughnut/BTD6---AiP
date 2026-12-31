@@ -83,6 +83,9 @@ public sealed class Board : IEquatable<Board>
         return hash.ToHashCode();
     }
 
+    public override string ToString() => LegacyDescription ?? (Towers.IsEmpty ? "empty" :
+        string.Join(", ", Towers.Select(t => $"{t.Slot}={t.Kind}[{string.Join(',', t.Upgrades)}]")));
+
     // Preserve old string labels verbatim. Inferring a layout could merge unrelated trials.
     public sealed class Converter : JsonConverter<Board>
     {

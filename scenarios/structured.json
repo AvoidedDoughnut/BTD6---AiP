@@ -16,9 +16,9 @@
   },
   "reserve": 100,
   "options": [
-    { "id": "upgrade-center", "cost": 250, "verified": true },
-    { "id": "place-west", "cost": 350, "verified": true },
-    { "id": "place-east", "cost": 150, "verified": false },
+    { "id": "upgrade-center", "cost": 250, "verified": true, "effect": { "type": "upgrade", "slot": "center", "upgrades": [1, 0, 0] } },
+    { "id": "place-west", "cost": 350, "verified": true, "effect": { "type": "place", "slot": "west", "kind": "basic" } },
+    { "id": "place-east", "cost": 150, "verified": false, "effect": { "type": "place", "slot": "east", "kind": "basic" } },
     { "id": "upgrade-both", "cost": 475, "verified": true }
   ]
 }

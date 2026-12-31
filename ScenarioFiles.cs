@@ -10,7 +10,8 @@ public static class ScenarioFiles
     {
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowOutOfOrderMetadataProperties = true
     };
 
     public static Scenario ReadScenario(string path)
@@ -47,7 +48,7 @@ public static class ScenarioFiles
             trial.Validate();
             return trial;
         }
-        catch (Exception e) when (e is JsonException or InvalidDataException)
+        catch (Exception e) when (e is JsonException or InvalidDataException or NotSupportedException)
         {
             throw new InvalidDataException($"Invalid result in {source}: {e.Message}", e);
         }

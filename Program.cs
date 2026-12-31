@@ -61,4 +61,5 @@ static void Print(Scenario scenario, Evaluation[] rows)
     var best = rows.FirstOrDefault(e => e.Blocked is null);
     Console.WriteLine(best is null ? "Hold. No eligible action." :
         $"Suggestion: {best.Option.Id}   |   Cash left: {s.Cash - best.Option.Cost}");
+    if (best?.Option.Effect is not null) Console.WriteLine($"Next board: {scenario.Next(best.Option.Id).Board}");
 }

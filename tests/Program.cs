@@ -86,6 +86,57 @@ foreach (var broken in new[] { rules with { Version = 2 }, rules with { Map = " 
                                rules with { Towers = [new("b", [-1])] } })
     Reject(broken.Validate, "invalid rules");
 
+// Described actions produce a new state or a reason why they cannot.
+Option Act(Effect effect, decimal cost = 300) => new("act", cost, true, effect);
+State After(Scenario start, Option option) => (start with { Options = [option] }).Next(option.Id);
+var before = JsonSerializer.Serialize(state, json);
+var open = scenario with { LoadedRules = rules with { Slots = ["west", "east", "south"] } };
+var placed = After(open, Act(new Place("south", "basic")));
+Check(placed == state with { Cash = 200, Board = new Board([tower, support, new("south", "basic", [])]) }, "place a tower");
+Check(After(open, Act(new Place("south", "basic"))) == placed, "the same action gives the same state");
+var raised = After(open, Act(new Upgrade("WEST", [0, 2])));
+Check(raised == state with { Cash = 200, Board = new Board([tower with { Upgrades = [0, 2] }, support]) }, "upgrade a tower");
+Check(After(open, Act(new Wait(), 0)) == state, "waiting changes nothing");
+Check(JsonSerializer.Serialize(state, json) == before, "the original state is unchanged");
+Check(After(open with { State = placed, Reserve = 0 }, Act(new Upgrade("south", [0, 1]), 200)).Cash == 0, "actions can be chained");
+Check(After(scenario, Act(new Place("anywhere", "anything"))).Board.Towers.Length == 3, "rules remain optional");
+void Blocked(Effect effect, string expected)
+{
+    var option = Act(effect);
+    var attempt = open with { Options = [option] };
+    Check(attempt.Evaluate([])[0].Blocked?.Contains(expected) == true, $"blocked: {expected}");
+    Reject(() => attempt.Next(option.Id), $"next state refused: {expected}");
+    Reject(() => attempt.Observe("act", true), $"result refused: {expected}");
+}
+Blocked(new Place("West", "basic"), "occupied");
+Blocked(new Place("north", "basic"), "Unknown slot");
+Blocked(new Place("south", "other"), "Unknown tower kind");
+Blocked(new Upgrade("south", [1]), "no tower");
+Blocked(new Upgrade("west", [0, 1, 0]), "must rise");
+Blocked(new Upgrade("west", [1, 0]), "must rise");
+Blocked(new Upgrade("west", [0, 3]), "exceed the limits");
+Blocked(new Upgrade("west", [-1, 2]), "must rise");
+Reject(() => After(open, new("act", 300, false, new Place("south", "basic"))), "unverified action");
+Reject(() => After(open, Act(new Place("south", "basic"), 401)), "action that uses the reserve");
+Reject(() => After(open, new("act", 300, true)), "action without an effect");
+Reject(() => (open with { Options = [Act(new Wait(), 1)] }).Validate(), "waiting with a cost");
+Reject(() => After(scenario with { State = state with { Board = legacy } }, Act(new Place("a", "b"))), "text board action");
+
+// Results belong to an effect as well as an ID and price.
+var effects = open with { Options = [Act(new Place("south", "basic"))] };
+var effectTrial = RoundTrip(effects.Observe("act", true));
+int Matches(Option option) => (effects with { Options = [option] }).Evaluate([effectTrial])[0].Total;
+Check(Matches(Act(new Place("South", "BASIC"))) == 1, "equivalent effect reuses history");
+Check(Matches(Act(new Place("south", "support"))) == 0, "another effect does not");
+Check(Matches(new("act", 300, true)) == 0, "an undescribed action does not");
+Check(new Upgrade("a", [1]).Equals(new Upgrade("A", [1, 0])) && !new Upgrade("a", [1]).Equals(new Upgrade("a", [2])),
+    "upgrade identity");
+Check(RoundTrip<Effect>(new Wait()) is Wait, "wait round trip");
+Check(Read<Effect>("""{"slot":"a","upgrades":[1],"type":"upgrade"}""") is Upgrade, "type may follow other fields");
+Check(!JsonSerializer.Serialize(trial, json).Contains("effect"), "undescribed results keep the earlier format");
+Reject(() => Read<Effect>("""{"type":"sell","slot":"a"}"""), "unknown effect");
+Reject(() => Read<Effect>("""{"type":"place","slot":"a","kind":"b","x":1}"""), "unknown effect field");
+
 // Exercise the real commands on copies of the shipped scenarios.
 var folder = Directory.CreateTempSubdirectory("aip-checks-").FullName;
 (int Code, string Output) Run(params string[] command)
@@ -152,6 +203,13 @@ try
         Check(plan.Code == 2 && plan.Output.Contains(expected), $"rules problem reported: {expected}");
     }
     File.WriteAllText(structured, original);
+
+    var next = Run("plan", structured);
+    Check(next.Output.Contains("Next board: center=basic[0,0,0], north=support[1,0], west=basic[]"), "show the next board");
+    var structuredLog = ScenarioFiles.ResultsPath(structured);
+    File.AppendAllText(structuredLog, File.ReadAllText(structuredLog).Replace("\"type\":\"place\",", ""));
+    var untyped = Run("plan", structured);
+    Check(untyped.Code == 2 && untyped.Output.Contains("line 2"), "locate a result with an untyped effect");
 }
 finally { Directory.Delete(folder, true); }
 

@@ -2,7 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace AiP;
 
-public sealed record Option(string Id, decimal Cost, bool Verified);
+public sealed record Option(string Id, decimal Cost, bool Verified,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Effect? Effect = null);
 public sealed record Scenario(State State, decimal Reserve, Option[] Options, string? Rules = null)
 {
     // Loaded from the file named by Rules.
@@ -21,30 +22,59 @@ public sealed record Scenario(State State, decimal Reserve, Option[] Options, st
             throw new InvalidDataException("Each option needs an ID and a nonnegative cost.");
         if (Options.Select(o => o.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != Options.Length)
             throw new InvalidDataException("Use a unique ID for each option.");
+        if (Options.Any(o => o.Effect is Wait && o.Cost != 0))
+            throw new InvalidDataException("Waiting cannot have a cost.");
     }
 
     public string? BlockReason(Option option) =>
         !option.Verified ? "unverified" :
         option.Cost > State.Cash ? "insufficient cash" :
-        option.Cost > 0 && State.Cash - option.Cost < Reserve ? "would use reserve" : null;
+        option.Cost > 0 && State.Cash - option.Cost < Reserve ? "would use reserve" : EffectProblem(option);
+
+    // The state after the purchase and before the round. Round outcomes belong to a simulator.
+    public State Next(string id)
+    {
+        var option = Eligible(id);
+        return Apply(option.Effect ?? throw new InvalidDataException($"Option '{option.Id}' does not describe its effect."), option.Cost);
+    }
+
+    private State Apply(Effect effect, decimal cost)
+    {
+        var next = State with { Cash = State.Cash - cost, Board = effect.Apply(State.Board) };
+        LoadedRules?.Check(next);
+        return next;
+    }
+
+    private string? EffectProblem(Option option)
+    {
+        if (option.Effect is null) return null;
+        try { Apply(option.Effect, option.Cost); return null; }
+        catch (InvalidDataException e) { return e.Message; }
+    }
 
     public Trial Observe(string id, bool clean)
+    {
+        var option = Eligible(id);
+        return new Trial(State, option.Id, option.Cost, clean, option.Effect);
+    }
+
+    private Option Eligible(string id)
     {
         Validate();
         var option = Options.SingleOrDefault(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException($"Unknown option '{id}'.");
         if (BlockReason(option) is string reason)
-            throw new InvalidDataException($"Cannot record '{id}' ({reason}).");
-        return new Trial(State, option.Id, option.Cost, clean);
+            throw new InvalidDataException($"Cannot use '{id}' ({reason}).");
+        return option;
     }
 
     public Evaluation[] Evaluate(IEnumerable<Trial> history)
     {
         Validate();
-        var matching = history.Where(t => t.State == State).ToLookup(t => (t.Id, t.Cost));
+        var matching = history.Where(t => t.State == State).ToLookup(t => (t.Id, t.Cost, t.Effect));
         return Options.Select(o =>
         {
-            var trials = matching[(o.Id, o.Cost)];
+            var trials = matching[(o.Id, o.Cost, o.Effect)];
             return new Evaluation(o, BlockReason(o), trials.Count(t => t.Clean), trials.Count());
         }).OrderBy(e => e.Blocked is not null)
           .ThenByDescending(e => e.Score)
@@ -54,7 +84,8 @@ public sealed record Scenario(State State, decimal Reserve, Option[] Options, st
     }
 }
 
-public sealed record Trial(State State, string Id, decimal Cost, bool Clean)
+public sealed record Trial(State State, string Id, decimal Cost, bool Clean,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Effect? Effect = null)
 {
     public void Validate()
     {
@@ -62,6 +93,7 @@ public sealed record Trial(State State, string Id, decimal Cost, bool Clean)
         State.Validate();
         if (string.IsNullOrWhiteSpace(Id) || Cost < 0)
             throw new InvalidDataException("A result needs an option ID and a nonnegative cost.");
+        Effect?.Apply(State.Board);
     }
 }
 
