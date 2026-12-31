@@ -2,7 +2,7 @@
 
 **31 December 2026 UTC · Windows / Steam · Study complete**
 
-> **Project closed.** The [final decision](README.md) supersedes the proposals below. All benchmark inputs were synthetic.
+> **Historical study.** [AiP has reopened as an offline planner](README.md). Live BTD6 integration remains suspended. The proposals below describe the original investigation. All benchmark inputs were synthetic.
 
 **Original recommendation.** Keep the planner outside the game for the next experiment. Test how it handles missing, wrong and stale information on synthetic rounds. If live access is authorized, favor a small in-game observer feeding the external planner. The strongest reason is access to reliable state. A separate process was fast enough in a small offline test. Whether an observer can supply valid, timely observations is still open.
 
