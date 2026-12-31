@@ -1,0 +1,23 @@
+# Local reference material, game files, and packaged builds
+*.zip
+*.7z
+*.dll
+*.exe
+BloonsTD6_Data/
+MelonLoader/
+Mods/
+References/
+
+# Build output and local observations
+bin/
+obj/
+.vs/
+*.user
+*.results.jsonl
+
+# Unpacked local references and generated test data
+AssetStudio*/
+BTD-Mod-Helper*/
+btd6-modding-docs*/
+BloonsTD6/
+study/numbers/ocr-results.csv

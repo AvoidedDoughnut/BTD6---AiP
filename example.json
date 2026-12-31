@@ -1,0 +1,17 @@
+{
+  "state": {
+    "map": "Practice",
+    "mode": "Synthetic",
+    "round": 8,
+    "cash": 500,
+    "lives": 75,
+    "board": "center=basic-000"
+  },
+  "reserve": 100,
+  "options": [
+    { "id": "upgrade-center", "cost": 250, "verified": true },
+    { "id": "place-west", "cost": 350, "verified": true },
+    { "id": "place-east", "cost": 150, "verified": false },
+    { "id": "upgrade-both", "cost": 475, "verified": true }
+  ]
+}
